@@ -1,0 +1,106 @@
+# cascode-tools-base: the open tools cascode drives, for any electronics
+# project (with or without cascode) — ngspice with libngspice (CLI and the
+# shared-library engine), KiCad 10 (`kicad-cli`, the symbol and footprint
+# libraries), the openEMS FDTD solver, the OpenVAF Verilog-A compiler and the
+# fastroute autorouter — and a Python 3.12 venv. Rebuilt rarely: cascode
+# itself is the thin layer on top (in cascode's own repository). The image is
+# *verified*, not just assembled: every tool runs its smoke command at build
+# time, so a broken image fails at build, never at first use.
+#
+# Every tool stays an external program (subprocess or dlopen): nothing of it
+# is vendored into or linked with cascode.
+#
+# Built by build.sh with this repository as the context.
+
+FROM docker.io/library/ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# --- ngspice (CLI and libngspice), pinned by the distribution; Python -------
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    ca-certificates \
+    curl \
+    git \
+    gnupg \
+    libngspice0=42+ds-3build1 \
+    libngspice0-dev=42+ds-3build1 \
+    ngspice=42+ds-3build1 \
+    python3 \
+    python3-dev \
+    python3-pip \
+    python3-venv \
+    software-properties-common \
+    && rm -rf /var/lib/apt/lists/*
+
+# --- KiCad 10 from the KiCad team's PPA: kicad-cli and the libraries that
+# the KiCad part source reads (/usr/share/kicad/symbols); no 3-D models ------
+RUN add-apt-repository -y ppa:kicad/kicad-10.0-releases \
+    && apt-get update && apt-get install -y --no-install-recommends \
+        kicad kicad-symbols kicad-footprints \
+    && rm -rf /var/lib/apt/lists/*
+
+# --- openEMS, solver only, at the revision cascode was validated against ---
+COPY scripts/install_openems.sh /tmp/install_openems.sh
+RUN apt-get update && apt-get install -y --no-install-recommends cmake \
+        libhdf5-dev libvtk9-dev libboost-all-dev libcgal-dev libtinyxml-dev \
+    && rm -rf /var/lib/apt/lists/* \
+    && PREFIX=/opt/openEMS bash /tmp/install_openems.sh && rm /tmp/install_openems.sh
+ENV CASCODE_OPENEMS=/opt/openEMS/bin/openEMS
+
+# --- OpenVAF-Reloaded and fastroute: pinned releases, by SHA-256 -----------
+COPY scripts/install_openvaf.sh scripts/install_fastroute.sh /tmp/
+RUN PREFIX=/opt/openvaf bash /tmp/install_openvaf.sh \
+    && PREFIX=/usr/local bash /tmp/install_fastroute.sh \
+    && rm /tmp/install_openvaf.sh /tmp/install_fastroute.sh
+ENV CASCODE_OPENVAF=/opt/openvaf/openvaf
+
+# --- Python: one venv every layer installs into ----------------------------
+ENV VIRTUAL_ENV=/opt/cascode-py
+RUN python3 -m venv /opt/cascode-py && /opt/cascode-py/bin/pip install --no-cache-dir -U pip
+ENV PATH=/opt/cascode-py/bin:$PATH
+
+# --- ngspice-47 as a shared library, from ngspice's sources at a pinned
+# commit (NGSPICE_REV, the tag NGSPICE_TAG's), built by scripts/build_ngspice.py
+# (cascode-sim's own). Last of the tools: moving the commit rebuilds only this
+# layer (about 3 minutes of C). The GPL-2+ table.cm and ivlng.vpi are pruned.
+# Any source install of cascode-sim here stages it (CASCODE_SIM_NGSPICE); the
+# images that install cascode's wheels stage it with `into-site`. The
+# distribution's ngspice-42 above stays only as the CLI and the system fallback.
+ARG NGSPICE_URL=https://git.code.sf.net/p/ngspice/ngspice
+ARG NGSPICE_TAG=ngspice-47
+ARG NGSPICE_REV=a80f6e3e95d51534905b1f23410a951802666656
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        autoconf automake libtool bison flex \
+    && rm -rf /var/lib/apt/lists/*
+COPY scripts/build_ngspice.py /opt/ngspice/build_ngspice.py
+RUN set -e; \
+    git clone -q --depth 1 --branch "$NGSPICE_TAG" "$NGSPICE_URL" /usr/src/ngspice; \
+    test "$(git -C /usr/src/ngspice rev-parse HEAD)" = "$NGSPICE_REV"; \
+    python3 /opt/ngspice/build_ngspice.py build /usr/src/ngspice /tmp/ngspice-build /opt/ngspice; \
+    python3 /opt/ngspice/build_ngspice.py prune /opt/ngspice; \
+    install -D -m 644 /usr/src/ngspice/COPYING /opt/ngspice/share/doc/ngspice/COPYING; \
+    rm -rf /tmp/ngspice-build /usr/src/ngspice
+ENV CASCODE_SIM_NGSPICE=/opt/ngspice
+
+# --- build-time verification: the image proves its own tools ----------------
+RUN set -e; \
+    ngspice --version | grep -q "ngspice-42"; \
+    test -f /usr/lib/x86_64-linux-gnu/libngspice.so.0 -o -f /usr/lib/aarch64-linux-gnu/libngspice.so.0; \
+    test -f /opt/ngspice/lib/libngspice.so; \
+    for m in analog digital spice2poly xtradev xtraevt tlines; do test -f /opt/ngspice/lib/ngspice/$m.cm; done; \
+    test ! -e /opt/ngspice/lib/ngspice/table.cm -a ! -e /opt/ngspice/lib/ngspice/ivlng.vpi; \
+    ! grep -q "table.cm\|ivlng" /opt/ngspice/share/ngspice/scripts/spinit; \
+    python3 -c "import ctypes; assert ctypes.CDLL('/opt/ngspice/lib/libngspice.so').ngSpice_Init"; \
+    printf 'divider\nV1 in 0 10\nR1 in out 1k\nR2 out 0 1k\n.op\n.print dc v(out)\n.end\n' > /tmp/d.cir \
+        && ngspice -b /tmp/d.cir 2>&1 | grep -q "5.000000e+00" && rm /tmp/d.cir; \
+    kicad-cli --version | grep -q "^10\."; \
+    test -f /usr/share/kicad/symbols/Device.kicad_sym; \
+    test -d /usr/share/kicad/footprints/Resistor_SMD.pretty; \
+    "$CASCODE_OPENEMS" 2>&1 | grep -q "openEMS 64bit"; \
+    "$CASCODE_OPENVAF" --version | grep -q "^openvaf "; \
+    fastroute --version; \
+    python3 --version | grep -q "Python 3.12"
+
+WORKDIR /workspaces
+CMD ["bash"]

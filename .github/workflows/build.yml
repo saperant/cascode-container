@@ -1,0 +1,40 @@
+# The base images in GitHub's container registry (ghcr.io/<owner>/<image>).
+# An image is pushed under the tag of what it is built from (build.sh tag
+# IMAGE), and as :latest and :YYYYMMDD. A job whose image the registry
+# already has under that tag builds nothing.
+name: images
+on:
+  push:
+    branches: [main]
+    paths: ["images/**", "scripts/**", "build.sh", ".github/workflows/build.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  ENGINE: docker
+  REGISTRY: ghcr.io/${{ github.repository_owner }}
+  SOURCE: https://github.com/${{ github.repository }}
+
+jobs:
+  tools-base:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - run: .github/image.sh cascode-tools-base
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_ACTOR: ${{ github.actor }}
+  dev-base:
+    needs: tools-base
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - run: .github/image.sh cascode-dev-base
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_ACTOR: ${{ github.actor }}

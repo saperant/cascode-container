@@ -1,0 +1,40 @@
+# cascode-dev-base: cascode-tools-base plus what developing cascode needs —
+# the third-party closure of the root's [dev] extra, pinned
+# (requirements.txt: InSpice, SKiDL, SciPy, matplotlib, h5py, the MCP
+# SDK, Jupyter widgets, pytest, ruff, mypy, the stubs, build ...),
+# preinstalled so the cascode layer on top (in cascode's own repository) and a
+# devcontainer's editable install fetch nothing. Rebuilt rarely: when the
+# pins change (cascode's `cascode-container/build.sh pins` prints them).
+
+ARG BASE=ghcr.io/saperant/cascode-tools-base:latest
+FROM ${BASE}
+
+# setuptools too: the build backend, so the devcontainer's and CI's editable
+# installs build without isolation, offline.
+COPY images/dev-base/requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt setuptools==80.9.0 \
+    && rm /tmp/requirements.txt
+
+# SKiDL reads KiCad 10's symbols and the user's library tables (KiCad's
+# templates, as a first KiCad start would copy them; also version-less, where
+# SKiDL's KiCad 6-9 back ends look). cascode_sim.spice drives the
+# distribution's libngspice itself (ctypes).
+ENV KICAD10_SYMBOL_DIR=/usr/share/kicad/symbols \
+    KICAD10_FOOTPRINT_DIR=/usr/share/kicad/footprints
+RUN mkdir -p /root/.config/kicad/10.0 \
+    && cp /usr/share/kicad/template/sym-lib-table /usr/share/kicad/template/fp-lib-table \
+        /root/.config/kicad/10.0/ \
+    && cp /root/.config/kicad/10.0/*-lib-table /root/.config/kicad/
+# graphviz: a project's block diagrams in the dev box (a distrobox of
+# cascode-dev is where a project builds its hardware
+# records; its system diagram runs dot)
+RUN apt-get update && apt-get install -y --no-install-recommends graphviz \
+    && rm -rf /var/lib/apt/lists/*
+RUN set -e; \
+    dot -V; \
+    pytest --version; ruff --version; mypy --version; \
+    python3 -c "import numpy, scipy, matplotlib, h5py, mcp, ipywidgets, InSpice"; \
+    python3 -c "import skidl" 2>&1 | (! grep -q "fp-lib-table file was not found"); \
+    python3 -c "import ctypes; ctypes.CDLL('libngspice.so.0')"
+
+WORKDIR /workspaces/cascode
