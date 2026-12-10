@@ -53,14 +53,15 @@ SHIPPED_CODE_MODELS = (
 UNSHIPPED_MODULES = ("table.cm", "ivlng.vpi", "ivlng.so")
 
 NOTICE = """\
-ngspice, built from the ngspice-47 sources (the cascode-sim/ngspice submodule)
+ngspice, built from the sources of ngspice-47 with the defect fixes of
+https://github.com/saperant/ngspice (the cascode-sim/ngspice submodule)
 with: {options}
 
 libngspice.so is Modified BSD (BSD-3-Clause), except: src/maths/sparse (MIT),
 src/maths/KLU (LGPL-2, colamd LGPL-2.1), src/frontend/numparam (LGPL-2+),
 src/osdi (MPL-2.0). The XSPICE code models shipped here ({models}) are public
 domain. See COPYING. The sources are those of the cascode-sim sdist and of
-https://sourceforge.net/projects/ngspice/.
+https://github.com/saperant/ngspice (upstream: https://sourceforge.net/projects/ngspice/).
 
 Not shipped (GPL-2+): table.cm (table2D, table3D) and ivlng.vpi (d_cosim).
 A deck that needs them runs only on an ngspice of your own

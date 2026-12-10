@@ -60,16 +60,17 @@ ENV VIRTUAL_ENV=/opt/cascode-py
 RUN python3 -m venv /opt/cascode-py && /opt/cascode-py/bin/pip install --no-cache-dir -U pip
 ENV PATH=/opt/cascode-py/bin:$PATH
 
-# --- ngspice-47 as a shared library, from ngspice's sources at a pinned
+# --- ngspice-47 as a shared library, from the sources of saperant/ngspice
+# (ngspice-47 and the defect fixes on its branch fixes/ngspice-47) at a pinned
 # commit (NGSPICE_REV, the tag NGSPICE_TAG's), built by scripts/build_ngspice.py
 # (cascode-sim's own). Last of the tools: moving the commit rebuilds only this
 # layer (about 3 minutes of C). The GPL-2+ table.cm and ivlng.vpi are pruned.
 # Any source install of cascode-sim here stages it (CASCODE_SIM_NGSPICE); the
 # images that install cascode's wheels stage it with `into-site`. The
 # distribution's ngspice-42 above stays only as the CLI and the system fallback.
-ARG NGSPICE_URL=https://git.code.sf.net/p/ngspice/ngspice
-ARG NGSPICE_TAG=ngspice-47
-ARG NGSPICE_REV=a80f6e3e95d51534905b1f23410a951802666656
+ARG NGSPICE_URL=https://github.com/saperant/ngspice.git
+ARG NGSPICE_TAG=ngspice-47-fixes.2
+ARG NGSPICE_REV=7849a17eb0d19b14e97e680be1328c7166d4f43c
 RUN apt-get update && apt-get install -y --no-install-recommends \
         autoconf automake libtool bison flex \
     && rm -rf /var/lib/apt/lists/*

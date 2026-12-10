@@ -7,7 +7,7 @@ for any electronics project, with or without cascode.
 
 | Image | Built on | What it carries |
 |---|---|---|
-| `cascode-tools-base` | `ubuntu:24.04` | ngspice-47 as a shared library built from ngspice's sources (`/opt/ngspice`, without the GPL-2+ `table.cm` and `ivlng.vpi`), the distribution's ngspice 42 (the CLI, and the system `libngspice`), KiCad 10 (`kicad-cli`, the symbol and footprint libraries), the openEMS FDTD solver (`/opt/openEMS`), the OpenVAF-Reloaded Verilog-A compiler (`/opt/openvaf`), the fastroute autorouter, and a Python 3.12 venv (`/opt/cascode-py`) |
+| `cascode-tools-base` | `ubuntu:24.04` | ngspice-47 as a shared library built from the sources of [saperant/ngspice](https://github.com/saperant/ngspice) (ngspice-47 with defect fixes, tag `ngspice-47-fixes.2`; `/opt/ngspice`, without the GPL-2+ `table.cm` and `ivlng.vpi`), the distribution's ngspice 42 (the CLI, and the system `libngspice`), KiCad 10 (`kicad-cli`, the symbol and footprint libraries), the openEMS FDTD solver (`/opt/openEMS`), the OpenVAF-Reloaded Verilog-A compiler (`/opt/openvaf`), the fastroute autorouter, and a Python 3.12 venv (`/opt/cascode-py`) |
 | `cascode-dev-base` | `cascode-tools-base` | the pinned Python packages cascode is developed with (`images/dev-base/requirements.txt`): InSpice, SKiDL, SciPy, matplotlib, h5py, the MCP SDK, pytest, ruff, mypy and others; graphviz |
 
 `$CASCODE_OPENEMS` and `$CASCODE_OPENVAF` point at the tools, and
