@@ -7,11 +7,15 @@ for any electronics project, with or without cascode.
 
 | Image | Built on | What it carries |
 |---|---|---|
-| `cascode-tools-base` | `ubuntu:24.04` | ngspice-47 as a shared library built from the sources of [saperant/ngspice](https://github.com/saperant/ngspice) (ngspice-47 with defect fixes, tag `ngspice-47-fixes.3`; `/opt/ngspice`, without the GPL-2+ `table.cm` and `ivlng.vpi`), the distribution's ngspice 42 (the CLI, and the system `libngspice`), KiCad 10 (`kicad-cli`, the symbol and footprint libraries), the openEMS FDTD solver (`/opt/openEMS`), the OpenVAF-Reloaded Verilog-A compiler (`/opt/openvaf`), the fastroute autorouter, and a Python 3.12 venv (`/opt/cascode-py`) |
+| `cascode-tools-base` | `ubuntu:24.04` | ngspice-47 as a shared library built from the sources of [saperant/ngspice](https://github.com/saperant/ngspice) (ngspice-47 with defect fixes, tag `ngspice-47-fixes.3`; `/opt/ngspice`, without the GPL-2+ `table.cm` and `ivlng.vpi`), the distribution's ngspice 42 (the CLI, and the system `libngspice`), KiCad 10 (`kicad-cli`, the symbol and footprint libraries), the openEMS FDTD solver (`/opt/openEMS`), the OpenVAF-Reloaded Verilog-A compiler (`/opt/openvaf`), the fastroute autorouter, the analog-IC tools KLayout 0.28.15, Magic 8.3.105 and Xschem 3.4.4, and a Python 3.12 venv (`/opt/cascode-py`) |
 | `cascode-dev-base` | `cascode-tools-base` | the pinned Python packages cascode is developed with (`images/dev-base/requirements.txt`): InSpice, SKiDL, SciPy, matplotlib, h5py, the MCP SDK, pytest, ruff, mypy and others; graphviz |
 
 `$CASCODE_OPENEMS` and `$CASCODE_OPENVAF` point at the tools, and
-`$CASCODE_SIM_NGSPICE` at the ngspice-47 install.
+`$CASCODE_SIM_NGSPICE` at the ngspice-47 install. `klayout`, `magic` and
+`xschem` are on `PATH` for batch DRC/LVS, layout/extraction and schematic
+capture/netlisting respectively. They are tools only: no foundry PDK,
+technology file or rule deck is included, and foundry signoff remains with
+the PDK and its own flow.
 
 ## Using the images
 
@@ -55,7 +59,11 @@ The files of this repository are under the licence in `LICENSE`. The tools
 in the images are other people's work and keep their own licences: ngspice
 is Modified BSD with LGPL and MPL parts (its `COPYING` is in the image, at
 `/opt/ngspice/share/doc/ngspice/`), KiCad, openEMS, OpenVAF-Reloaded and
-fastroute are GPL-3.0. The images carry them unchanged, from the
-distribution's packages, from their releases, or built from the upstream
-sources at the versions and commits the Containerfiles and `scripts/` name.
-No CMC Verilog-A model source is in any image.
+fastroute are GPL-3.0. KLayout and Xschem are GPL-2+ (Xschem also carries
+LGPL-2+ scconfig), and Magic is BSD-style with Juniper-licensed components.
+The images carry them unchanged, from the distribution's packages, from their
+releases, or built from the upstream sources at the versions and commits the
+Containerfiles and `scripts/` name. The analog-IC tools are the exact Ubuntu
+24.04 universe packages named in `images/tools-base/Containerfile`; apt
+verifies the distribution's signed package metadata. No CMC Verilog-A model
+source is in any image.
