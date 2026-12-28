@@ -1,9 +1,10 @@
 # cascode-tools-base: the open tools cascode drives, for any electronics
 # project (with or without cascode) — ngspice with libngspice (CLI and the
 # shared-library engine), KiCad 10 (`kicad-cli`, the symbol and footprint
-# libraries), the openEMS FDTD solver, the OpenVAF Verilog-A compiler and the
-# fastroute autorouter — and a Python 3.12 venv. Rebuilt rarely: cascode
-# itself is the thin layer on top (in cascode's own repository). The image is
+# libraries), the openEMS FDTD solver, the OpenVAF Verilog-A compiler, the
+# fastroute autorouter, and the analog-IC KLayout, Magic and Xschem tools —
+# and a Python 3.12 venv. Rebuilt rarely: cascode itself is the thin layer on
+# top (in cascode's own repository). The image is
 # *verified*, not just assembled: every tool runs its smoke command at build
 # time, so a broken image fails at build, never at first use.
 #
@@ -38,6 +39,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN add-apt-repository -y ppa:kicad/kicad-10.0-releases \
     && apt-get update && apt-get install -y --no-install-recommends \
         kicad kicad-symbols kicad-footprints \
+    && rm -rf /var/lib/apt/lists/*
+
+# --- analog-IC tools from Ubuntu 24.04 universe, pinned exactly ------------
+# KLayout's batch DRC/LVS, Magic's layout/extraction and Xschem's schematic
+# capture/netlisting. The distribution's signed packages are verified by apt;
+# no foundry PDK, technology file or rule deck is included.
+RUN add-apt-repository -y universe \
+    && apt-get update && apt-get install -y --no-install-recommends \
+        klayout=0.28.15-1build5 \
+        magic=8.3.105+ds.1-1.1 \
+        xschem=3.4.4-1 \
     && rm -rf /var/lib/apt/lists/*
 
 # --- openEMS, solver only, at the revision cascode was validated against ---
@@ -98,6 +110,9 @@ RUN set -e; \
     kicad-cli --version | grep -q "^10\."; \
     test -f /usr/share/kicad/symbols/Device.kicad_sym; \
     test -d /usr/share/kicad/footprints/Resistor_SMD.pretty; \
+    klayout -v 2>&1 | grep -q "0\.28\.15"; \
+    magic --version 2>&1 | grep -q "8\.3\.105"; \
+    xschem -x --version 2>&1 | grep -q "3\.4\.4"; \
     "$CASCODE_OPENEMS" 2>&1 | grep -q "openEMS 64bit"; \
     "$CASCODE_OPENVAF" --version | grep -q "^openvaf "; \
     fastroute --version; \
